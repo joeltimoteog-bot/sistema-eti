@@ -17,8 +17,36 @@ function escucharSupervisores() {
   }, err => console.error('Sups error:', err));
 }
 
+/* _BAJAS_RL_V1 (04-dic-2026, decision de Joel): quien fue ELIMINADO en el Sistema RR.LL. no sale en los desplegables de supervisores.
+   La lista de bajas la da el servidor (usuarios/lista?bajas=1, solo usuario y nombre). Coincidencia ESTRICTA por nombre completo
+   (todas las palabras, minimo 2). Lo registrado y la lista de administracion de supervisores no cambian.
+   Apagar en un navegador: localStorage.eti_bajas_rl = 'off'. */
+let _bajasRL = [], _bajasPedido = false;
+const _bjN = t => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const _bjP = t => _bjN(t).split(' ').filter(w => w.length >= 3);
+function _esBajaRL(nombre) {
+  try { if (localStorage.getItem('eti_bajas_rl') === 'off') return false; } catch (e) {}
+  const B = _bjP(nombre); if (B.length < 2) return false;
+  return _bajasRL.some(n => { const A = _bjP(n); if (A.length < 2) return false; const c = A.length <= B.length ? A : B, l = A.length <= B.length ? B : A; return c.every(w => l.indexOf(w) >= 0); });
+}
+try { _bajasRL = (JSON.parse(localStorage.getItem('eti_bajas_rl_cache_cap') || '[]') || []).map(x => x.nombre).filter(Boolean); } catch (e) {}
+function _cargarBajasRL() {
+  let tk = ''; try { tk = sessionStorage.getItem('eti_rl_token') || ''; } catch (e) {}
+  if (!tk || _bajasPedido) return; _bajasPedido = true;
+  fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/usuarios/lista?bajas=1&forceFunctionRegion=sa-east-1', { headers: { Authorization: 'Bearer ' + tk } })
+    .then(r => r.json()).then(j => {
+      if (!j || !j.success || !Array.isArray(j.bajas)) return;
+      const lista = j.bajas.filter(x => String(x.usuario || '').toLowerCase() !== 'jtimoteo');
+      try { localStorage.setItem('eti_bajas_rl_cache_cap', JSON.stringify(lista)); } catch (e) {}
+      _bajasRL = lista.map(x => x.nombre).filter(Boolean);
+      try { if (supervisores && supervisores.length) poblarSelectsSupervisores(); } catch (e) {}
+    }).catch(() => {});
+}
+_cargarBajasRL(); setTimeout(_cargarBajasRL, 5000);
+
 function poblarSelectsSupervisores() {
-  const activos = supervisores.filter(s => s.estado === 'activo');
+  if (!_bajasPedido) _cargarBajasRL();
+  const activos = supervisores.filter(s => s.estado === 'activo' && !_esBajaRL(s.nombre));   /* _BAJAS_RL_V1 */
   const opts = activos.map(s => `<option value="${esc(s.nombre)}|${esc(s.sector)}">${esc(s.nombre)} – ${esc(s.sector.replace(/^SECTOR\s*/i,''))}</option>`).join('');
   [['fSupervisor','— Seleccionar supervisor —'],['pSupervisor','— Seleccionar —'],['pFiltSup','Todos los supervisores'],['uSupervisor','— Seleccionar supervisor —']].forEach(([id,first]) => {
     const el = document.getElementById(id);
