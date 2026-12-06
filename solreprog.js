@@ -99,6 +99,8 @@
       if (norm(p.supervisor || p.sup) !== miNombre || p.estado === 'ejecutada') return;
       var ejec = p.fechasEjecutadas || [];
       var venc = (p.fechas || []).filter(function (f) { return f < h && ejec.indexOf(f) < 0; }).sort();
+      /* _ETI_RANGO_V1 (05-dic-2026): en una capacitación con rango, nada vence mientras hoy esté dentro del rango (el Check List sigue fecha por fecha) */
+      if (!/CHECKLIST/i.test(String(p.tema || (p._col === 'programaciones_eval' ? 'CHECKLIST' : ''))) && (p.fechas || []).slice().sort().pop() >= h) venc = [];
       if (!venc.length) return;
       var pend = (p.solicitudesReprog || []).filter(function (s) { return String(s.estado).toUpperCase() === 'PENDIENTE'; });
       var yaPedidas = {}; pend.forEach(function (s) { (s.fechas || []).forEach(function (f) { yaPedidas[f] = 1; }); });

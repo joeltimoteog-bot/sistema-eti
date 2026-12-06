@@ -188,7 +188,23 @@ function estadoProg(p) {
   return e;
 }
 function _estadoProgBase(p) {
-  if(p.estado === 'ejecutada') return {key:'ejecutada', label:'Ejecutada', badge:'badge-verde', dias:0};
+  if(p.estado === 'ejecutada') {
+    /* _ETI_RANGO_V1 (05-dic-2026, decisión de Joel): el servidor cierra el rango (cierreRango). Con informe INF-SC-GH-03 = cerrada;
+       sin informe (hubo registros y terminó el rango) = ejecutada con informe pendiente: plazo 3 días hábiles desde el último día. */
+    const cr = p.cierreRango;
+    if (cr && cr.auto) {
+      if (cr.tipo === 'informe') return {key:'ejecutada', label:'Ejecutada · cerrada con informe', badge:'badge-verde', dias:0, cierre:'informe'};
+      if (cr.informeExigible !== false) {
+        try {
+          const lim = calcularFechaLimite(cr.fin || rangoProg(p).fin).fechaLimite, hoyS = formatDate(new Date());
+          return hoyS > lim
+            ? {key:'ejecutada', label:`Ejecutada · informe fuera de plazo (venció ${formatDateDisplay(lim)})`, badge:'badge-rojo', dias:0, cierre:'sin_informe', informeLimite:lim}
+            : {key:'ejecutada', label:`Ejecutada · informe pendiente (hasta ${formatDateDisplay(lim)})`, badge:'badge-amarillo', dias:0, cierre:'sin_informe', informeLimite:lim};
+        } catch (e) {}
+      }
+    }
+    return {key:'ejecutada', label:'Ejecutada', badge:'badge-verde', dias:0};
+  }
   const {ini, fin, dias} = rangoProg(p);
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   const fIni = new Date(ini + 'T12:00:00'); fIni.setHours(0,0,0,0);
