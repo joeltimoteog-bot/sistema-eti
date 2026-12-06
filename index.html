@@ -196,10 +196,10 @@
     <div class="kpi-card gold"><div class="kpi-icon"><svg class="ico"><use href="#i-users"/></svg></div><div class="kpi-val" id="kTrabajadores">0</div><div class="kpi-label">Trabajadores<br>Capacitados</div><div class="kpi-trend" id="tTrabajadores"></div></div>
     <div class="kpi-card"><div class="kpi-icon"><svg class="ico"><use href="#i-user"/></svg></div><div class="kpi-val" id="kVarones">0</div><div class="kpi-label">Varones</div></div>
     <div class="kpi-card naranja"><div class="kpi-icon"><svg class="ico"><use href="#i-user"/></svg></div><div class="kpi-val" id="kMujeres">0</div><div class="kpi-label">Mujeres</div></div>
-    <div class="kpi-card verde"><div class="kpi-icon"><svg class="ico"><use href="#i-check-circle"/></svg></div><div class="kpi-val" id="kCumplidos">0</div><div class="kpi-label">Cumplidos</div><div class="kpi-trend" id="tCumplidos"></div></div>
-    <div class="kpi-card amarillo"><div class="kpi-icon"><svg class="ico"><use href="#i-clock"/></svg></div><div class="kpi-val" id="kProceso">0</div><div class="kpi-label">En Proceso</div></div>
-    <div class="kpi-card rojo"><div class="kpi-icon"><svg class="ico"><use href="#i-alert"/></svg></div><div class="kpi-val" id="kRetrasos">0</div><div class="kpi-label">Con Retraso</div><div class="kpi-trend" id="tRetrasos"></div></div>
-    <div class="kpi-card verde"><div class="kpi-icon"><svg class="ico"><use href="#i-target"/></svg></div><div class="kpi-val" id="kCumplimiento">0%</div><div class="kpi-label">% Cumplimiento</div></div>
+    <div class="kpi-card verde"><div class="kpi-icon"><svg class="ico"><use href="#i-check-circle"/></svg></div><div class="kpi-val" id="kCumplidos">0</div><div class="kpi-label">Programaciones<br>cumplidas</div><div class="kpi-trend" id="tCumplidos"></div></div>
+    <div class="kpi-card amarillo"><div class="kpi-icon"><svg class="ico"><use href="#i-clock"/></svg></div><div class="kpi-val" id="kProceso">0</div><div class="kpi-label">En curso</div><div class="kpi-trend" id="kProcesoSub" style="font-size:10px"></div></div>
+    <div class="kpi-card rojo"><div class="kpi-icon"><svg class="ico"><use href="#i-alert"/></svg></div><div class="kpi-val" id="kRetrasos">0</div><div class="kpi-label">Con retraso<br>o vencidas</div><div class="kpi-trend" id="kRetrasosSub" style="font-size:10px"></div><div class="kpi-trend" id="tRetrasos"></div></div>
+    <div class="kpi-card verde"><div class="kpi-icon"><svg class="ico"><use href="#i-target"/></svg></div><div class="kpi-val" id="kCumplimiento">0%</div><div class="kpi-label">% Cumplimiento<br><span style="font-weight:400;font-size:9.5px">por programación</span></div></div>
     <div class="kpi-card"><div class="kpi-icon"><svg class="ico"><use href="#i-calendar"/></svg></div><div class="kpi-val" id="kEficacia">–</div><div class="kpi-label">Eficacia de<br>Programación</div></div>
   </div>
 
@@ -224,7 +224,7 @@
   </div>
 
   <div class="charts-row">
-    <div class="chart-card"><div class="chart-title"><svg class="ico"><use href="#i-activity"/></svg> Estado de Capacitaciones</div><canvas id="chEstados"></canvas></div>
+    <div class="chart-card"><div class="chart-title"><svg class="ico"><use href="#i-activity"/></svg> Estado de las programaciones</div><canvas id="chEstados"></canvas></div>
     <div class="chart-card"><div class="chart-title"><svg class="ico"><use href="#i-chart"/></svg> Tendencia Mensual</div><canvas id="chTendencia"></canvas></div>
   </div>
 </section>
@@ -885,7 +885,7 @@
 </div>
 
 <script src="https://sistemarrll.com/sistema-rl-verfrut/frontend/js/progreso.js?v=6"></script>  <!-- _PROGRESO_ETI_V1 (02-oct): circulo "Guardando…" y ✓ -->
-<script type="module" src="script.js?v=src15"></script>  <!-- _ETI_SUPABASE_V3 (15-nov): datos en Supabase, Firestore de respaldo -->  <!-- _SIN_HUELLAS_V1 (10-nov): sin huellas de clave en el navegador -->  <!-- _ETI_MODULAR_V1 (25-oct): presencia/chat, alertas y cierre por horario en js/ -->
+<script type="module" src="script.js?v=src16"></script>  <!-- _ETI_SUPABASE_V3 (15-nov): datos en Supabase, Firestore de respaldo -->  <!-- _SIN_HUELLAS_V1 (10-nov): sin huellas de clave en el navegador -->  <!-- _ETI_MODULAR_V1 (25-oct): presencia/chat, alertas y cierre por horario en js/ -->
 <script src="guia.js?v=1"></script>  <!-- _GUIA_V1: guia paso a paso, asistente y tour -->
 <script src="solreprog.js?v=3"></script>  <!-- _SOLREPROG_V1: actividad no realizada -> motivo y pedido de reprogramacion -->
 <script src="js/eti-pantallas.js?v=2"></script>  <!-- _ETI_PANTALLAS_V1 (25-nov-2026): pantallas segun las casillas de Acceso a Modulos del Sistema RR.LL. -->

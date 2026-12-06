@@ -18,9 +18,19 @@ function renderDashboard() {
   setText('kProceso',proceso);
   setText('kRetrasos',retrasos);
   setText('kCumplimiento',pctCumpl+'%');
+  /* _ETI_INDICADOR_V1 (06-dic-2026): tarjetas de cumplimiento por PROGRAMACION (ver 09-programacion.js) */
+  const IND = (!indicadorApagado() && typeof resumenIndicador === 'function') ? resumenIndicador(programaciones) : null;
+  if (IND) {
+    setText('kCumplidos', IND.cumplidas); setText('kProceso', IND.curso); setText('kRetrasos', IND.tarde + IND.vencidas);
+    setText('kCumplimiento', IND.pct === null ? '–' : IND.pct + '%');
+    const sp = document.getElementById('kProcesoSub'); if (sp) sp.textContent = IND.avanceCurso === null ? '' : 'avance promedio ' + IND.avanceCurso + '%';
+    const sr = document.getElementById('kRetrasosSub'); if (sr) sr.textContent = IND.tarde + ' con retraso · ' + IND.vencidas + ' vencida(s)';
+  }
 
   // Alertas
-  const alertas=conEstado.filter(r=>r.estado==='leve'||r.estado==='critico'||( r.estado==='proceso'&&r.avance>=66));
+  /* _ETI_INDICADOR_V1: un registro cuya programacion ya se cerro con el informe INF-SC-GH-03 no se avisa por "acta" */
+  const cerradoInf = (r) => !IND ? false : programaciones.some(p => p.cierreRango && p.cierreRango.tipo === 'informe' && ((p.registroIds || []).indexOf(r.id) >= 0 || p.registroId === r.id));
+  const alertas=conEstado.filter(r=>!cerradoInf(r) && (r.estado==='leve'||r.estado==='critico'||( r.estado==='proceso'&&r.avance>=66)));
   const aDiv=document.getElementById('dashAlertas');
   if(!alertas.length){aDiv.innerHTML='<p class="empty-msg">✅ Sin alertas activas. Todo al día.</p>';}
   else{
@@ -43,17 +53,18 @@ function renderDashboard() {
   }
 
   // Semáforo global + tendencias vs mes anterior
-  renderSemaforo(pctCumpl);
+  renderSemaforo(IND ? (IND.pct === null ? 0 : IND.pct) : pctCumpl, IND);
   renderTendencias(conEstado);
+  if (IND) { ['tCumplidos', 'tRetrasos'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; }); }
 
   // Alertas de programación
   renderAlertasProg();
 
   // Avance por supervisor
-  renderAvanceSupervisores(conEstado);
+  if (IND) renderAvanceSupervisoresProg(); else renderAvanceSupervisores(conEstado);
 
   // Charts
-  renderChartsDashboard(cumplidos,proceso,conEstado);
+  renderChartsDashboard(cumplidos,proceso,conEstado,IND);
 
   // Campana de notificaciones + resumen al iniciar sesión
   renderNotificaciones();
@@ -87,13 +98,34 @@ function renderAvanceSupervisores(conEstado) {
   }).join('');
 }
 
-function renderChartsDashboard(cumplidos,proceso,conEstado) {
-  const leves=conEstado.filter(r=>r.estado==='leve').length;
-  const criticos=conEstado.filter(r=>r.estado==='critico').length;
+/* _ETI_INDICADOR_V1: cumplimiento por supervisor, por programacion */
+function renderAvanceSupervisoresProg() {
+  const div=document.getElementById('dashSupervisores'); if(!div) return;
+  const por={}; programaciones.forEach(p=>{ const k=p.supervisor||'—'; (por[k]=por[k]||[]).push(p); });
+  const filas=Object.entries(por).map(([n,l])=>({n, r:resumenIndicador(l)})).sort((a,b)=>(b.r.cumplidas+b.r.tarde+b.r.vencidas+b.r.curso)-(a.r.cumplidas+a.r.tarde+a.r.vencidas+a.r.curso));
+  if(!filas.length){div.innerHTML='<p class="empty-msg">Sin datos.</p>';return;}
+  div.innerHTML=filas.map(({n,r})=>{
+    const pct=r.pct, det=[r.cumplidas?r.cumplidas+' cumplida(s)':'', r.curso?r.curso+' en curso ('+r.avanceCurso+'%)':'', r.tarde?r.tarde+' con retraso':'', r.vencidas?r.vencidas+' vencida(s)':''].filter(Boolean).join(' · ')||'sin programaciones cerradas';
+    const col=pct===null?'#1B55D6':pct>=80?'#1a8040':pct>=50?'#c89010':'#cc0000', fill=pct===null?'':pct>=80?'pf-verde':pct>=50?'pf-amarillo':'pf-rojo';
+    return `<div style="margin-bottom:13px;">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;margin-bottom:4px;gap:8px">
+        <span>${esc(n)} <span style="color:var(--gris-muted);font-weight:400;">· ${det}</span></span>
+        <span style="color:${col};white-space:nowrap">${pct===null?'en curso':pct+'% cumplimiento'}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill ${fill}" style="width:${pct===null?(r.avanceCurso||0):pct}%;${pct===null?'background:#1B55D6;opacity:.5':''}"></div></div>
+    </div>`;
+  }).join('');
+}
 
-  if(chEstados){chEstados.data.datasets[0].data=[cumplidos,proceso,leves,criticos];chEstados.update('none');}
+function renderChartsDashboard(cumplidos,proceso,conEstado,IND) {
+  let leves=conEstado.filter(r=>r.estado==='leve').length;
+  let criticos=conEstado.filter(r=>r.estado==='critico').length;
+  let etq=['Cumplido','En Proceso','Retraso Leve','Retraso Crítico'];
+  if (IND) { cumplidos=IND.cumplidas; proceso=IND.curso; leves=IND.tarde; criticos=IND.vencidas; etq=['Cumplidas','En curso','Con retraso','Vencidas']; }   /* _ETI_INDICADOR_V1 */
+
+  if(chEstados){chEstados.data.labels=etq;chEstados.data.datasets[0].data=[cumplidos,proceso,leves,criticos];chEstados.update('none');}
   else{chEstados=new Chart(document.getElementById('chEstados'),{type:'doughnut',
-    data:{labels:['Cumplido','En Proceso','Retraso Leve','Retraso Crítico'],datasets:[{data:[cumplidos,proceso,leves,criticos],backgroundColor:['#1a8040','#0050c8','#c89010','#cc0000'],borderWidth:0}]},
+    data:{labels:etq,datasets:[{data:[cumplidos,proceso,leves,criticos],backgroundColor:['#1a8040','#0050c8','#c89010','#cc0000'],borderWidth:0}]},
     options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},plugins:{legend:{position:'bottom',labels:{font:{family:'Tahoma',size:10}}}},cutout:'58%'}});}
 
   // Tendencia mensual (últimos 6 meses)

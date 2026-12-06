@@ -66,6 +66,8 @@ function contarDiasHabiles(desde, hasta) {
 
 // ─── ESTADO ───────────────────────────────────────────────────
 function calcularEstado(reg) {
+  /* _ETI_INDICADOR_V1 (06-dic-2026): si su programacion ya se cerro con el informe INF-SC-GH-03, el registro queda cumplido (el informe es el envio) */
+  try { if (typeof registroCerradoConInforme === 'function' && registroCerradoConInforme(reg)) return { estado:'cumplido', avance:100, retraso:0, diasRetraso:0, porInforme:true }; } catch (e) {}
   const hoy=new Date(); hoy.setHours(0,0,0,0);
   const fLimite=new Date(reg.fechaLimite+'T12:00:00');
   const fEjec=new Date(reg.fechaEjecucion+'T12:00:00');

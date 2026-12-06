@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════
 //  SEMÁFORO GLOBAL DE SALUD
 // ════════════════════════════════════════════════
-function renderSemaforo(pctCumplActas) {
+function renderSemaforo(pctCumplActas, IND) {
   const banner = document.getElementById('semaforoBanner');
   if(!banner) return;
   const conEst = programaciones.map(p => ({...p, _est: estadoProg(p)}));
@@ -11,7 +11,7 @@ function renderSemaforo(pctCumplActas) {
 
   // Score combinado: promedio de cumplimiento de actas y eficacia de programación
   let score, partes=[];
-  const finActas = registros.map(r=>calcularEstado(r)).filter(e=>e.estado!=='proceso').length;
+  const finActas = IND ? (IND.cumplidas + IND.tarde + IND.vencidas) : registros.map(r=>calcularEstado(r)).filter(e=>e.estado!=='proceso').length;   /* _ETI_INDICADOR_V1 */
   if(finActas>0) partes.push(pctCumplActas);
   if(eficaciaProg!==null) partes.push(eficaciaProg);
   score = partes.length ? Math.round(partes.reduce((a,b)=>a+b,0)/partes.length) : null;
@@ -28,7 +28,7 @@ function renderSemaforo(pctCumplActas) {
     return;
   }
   scoreEl.textContent=score+'%';
-  const dActas = finActas>0 ? `Actas a tiempo: ${pctCumplActas}%` : 'Actas: sin datos';
+  const dActas = IND ? (finActas>0 ? `Cumplimiento a tiempo (por programación): ${pctCumplActas}%` : 'Cumplimiento: sin programaciones cerradas') : (finActas>0 ? `Actas a tiempo: ${pctCumplActas}%` : 'Actas: sin datos');
   const dProg = eficaciaProg!==null ? `Eficacia de programación: ${eficaciaProg}%` : 'Programación: sin datos';
   const dVenc = nVenc>0 ? ` · ⚠️ ${nVenc} programación(es) vencida(s) sin ejecutar` : '';
   detalle.textContent = `${dActas} · ${dProg}${dVenc}`;
