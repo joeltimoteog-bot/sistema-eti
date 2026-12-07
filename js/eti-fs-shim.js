@@ -21,6 +21,26 @@ const token = () => { try { return sessionStorage.getItem('eti_rl_token') || '';
 const usaSupabase = (col) => MOTOR === 'supabase' && COLS.indexOf(col) >= 0 && !!token() && navigator.onLine;
 let realDb = null;   /* Firestore real: respaldo y camino de retorno */
 
+/* _ETI_SIN_FIRESTORE_P1 (06-dic-2026): cada vez que algo todavia usa Firestore (sin sesion, o porque Supabase fallo) se anota
+   en Supabase (actividad/ingreso, sistema 'firestore-cap'; una vez por motivo y coleccion en cada pestana). Con esas cuentas
+   se decide cuando cerrar Firestore sin romper nada. No cambia lo que ve el usuario. Apagar: localStorage.eti_fs_anotar = 'off' */
+const _anotados = {}, _porAnotar = [];
+function fsUso(motivo, col) {
+  try {
+    if (localStorage.getItem('eti_fs_anotar') === 'off') return;
+    const k = String(motivo) + ':' + String(col || '?'); if (_anotados[k]) return; _anotados[k] = 1; _porAnotar.push(k); _enviarUsos();
+  } catch (e) {}
+}
+function _enviarUsos() {
+  const tk = token(); if (!tk || !_porAnotar.length || !navigator.onLine) return;
+  while (_porAnotar.length) {
+    const m = _porAnotar.shift();
+    fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/actividad/ingreso?forceFunctionRegion=sa-east-1', { method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ sistema: 'firestore-cap', modulo: m.slice(0, 80) }) }).catch(() => {});
+  }
+}
+setInterval(_enviarUsos, 10000);
+
 /* ── transporte ── */
 async function post(accion, cuerpo) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
@@ -85,23 +105,23 @@ async function escribir(op) {
 function separarBorrados(datos) { const d = {}, borrar = []; Object.keys(datos || {}).forEach(k => { if (datos[k] === BORRAR) borrar.push(k); else if (datos[k] !== undefined) d[k] = datos[k]; }); return { datos: limpio(d), borrar }; }
 export async function addDoc(colRef, datos) {
   if (!(colRef && colRef.__t)) return FS.addDoc(colRef, datos);
-  if (!usaSupabase(colRef.col)) { est.firestoreSinToken++; const r = await FS.addDoc(FS.collection(realDb, colRef.col), datos); return r; }
+  if (!usaSupabase(colRef.col)) { est.firestoreSinToken++; fsUso('sin-sesion:escribir', colRef.col); const r = await FS.addDoc(FS.collection(realDb, colRef.col), datos); return r; }
   const id = idNuevo(); await escribir({ col: colRef.col, id, op: 'set', datos: limpio(datos) });
   return { __t: 'doc', col: colRef.col, id };
 }
 export async function setDoc(ref, datos, opc) {
   if (!(ref && ref.__t)) return FS.setDoc(ref, datos, opc);
-  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; return FS.setDoc(FS.doc(realDb, ref.col, ref.id), datos, opc); }
+  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; fsUso('sin-sesion:escribir', ref.col); return FS.setDoc(FS.doc(realDb, ref.col, ref.id), datos, opc); }
   await escribir({ col: ref.col, id: ref.id, op: 'set', datos: limpio(datos), merge: !!(opc && opc.merge) });
 }
 export async function updateDoc(ref, datos) {
   if (!(ref && ref.__t)) return FS.updateDoc(ref, datos);
-  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; return FS.updateDoc(FS.doc(realDb, ref.col, ref.id), datos); }
+  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; fsUso('sin-sesion:escribir', ref.col); return FS.updateDoc(FS.doc(realDb, ref.col, ref.id), datos); }
   const s = separarBorrados(datos); await escribir({ col: ref.col, id: ref.id, op: 'update', datos: s.datos, borrar: s.borrar });
 }
 export async function deleteDoc(ref) {
   if (!(ref && ref.__t)) return FS.deleteDoc(ref);
-  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; return FS.deleteDoc(FS.doc(realDb, ref.col, ref.id)); }
+  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; fsUso('sin-sesion:borrar', ref.col); return FS.deleteDoc(FS.doc(realDb, ref.col, ref.id)); }
   await escribir({ col: ref.col, id: ref.id, op: 'delete' });
 }
 
@@ -111,25 +131,25 @@ const normQ = (q) => q.__t === 'col' ? { __t: 'query', col: q.col, orden: null, 
 export async function getDocs(q) {
   if (!(q && q.__t)) return FS.getDocs(q);
   q = normQ(q);
-  if (!usaSupabase(q.col)) { est.firestoreSinToken++; return FS.getDocs(aFsQuery(q)); }
+  if (!usaSupabase(q.col)) { est.firestoreSinToken++; fsUso('sin-sesion:leer', q.col); return FS.getDocs(aFsQuery(q)); }
   try { return await consultar(q); }
-  catch (e) { est.ultimoError = 'lectura: ' + (e && e.message); console.warn('[eti-motor] Supabase: ' + (e && e.message) + ' → se lee de Firestore (respaldo)'); return FS.getDocs(aFsQuery(q)); }   /* 401/403 (p. ej. usuarios_eti solo para gestores) tambien caen al respaldo, como antes de la etapa 3 */
+  catch (e) { est.ultimoError = 'lectura: ' + (e && e.message); console.warn('[eti-motor] Supabase: ' + (e && e.message) + ' → se lee de Firestore (respaldo)'); fsUso('respaldo:leer:' + (e && e.status || 'red'), q.col); return FS.getDocs(aFsQuery(q)); }   /* 401/403 (p. ej. usuarios_eti solo para gestores) tambien caen al respaldo, como antes de la etapa 3 */
 }
 export async function getDoc(ref) {
   if (!(ref && ref.__t)) return FS.getDoc(ref);
-  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; return FS.getDoc(FS.doc(realDb, ref.col, ref.id)); }
+  if (!usaSupabase(ref.col)) { est.firestoreSinToken++; fsUso('sin-sesion:leer', ref.col); return FS.getDoc(FS.doc(realDb, ref.col, ref.id)); }
   const j = await post('doc', { col: ref.col, id: ref.id }); est.lecturas++;
   return { id: ref.id, ref, exists: () => !!j.existe, data: () => j.existe ? j.datos : undefined };
 }
 export function onSnapshot(q, cb, errCb) {
   if (!(q && q.__t)) return FS.onSnapshot(q, cb, errCb);
   q = normQ(q);
-  if (!usaSupabase(q.col)) { est.firestoreSinToken++; return FS.onSnapshot(aFsQuery(q), cb, errCb); }
+  if (!usaSupabase(q.col)) { est.firestoreSinToken++; fsUso('sin-sesion:escuchar', q.col); return FS.onSnapshot(aFsQuery(q), cb, errCb); }
   let vivo = true, huella = null, enVuelo = false, unsubFs = null, iv = null;
   const tick = async () => {
     if (!vivo || enVuelo || document.hidden && huella !== null) return; enVuelo = true;
     try { const s = await consultar(q); const h = JSON.stringify(s.docs.map(d => [d.id, d.data()])); if (h !== huella) { huella = h; cb(s); } }
-    catch (e) { est.ultimoError = 'escucha: ' + (e && e.message); if (huella === null) { /* primera lectura fallida: escucha de Firestore como antes */ vivo = false; clearInterval(iv); try { unsubFs = FS.onSnapshot(aFsQuery(q), cb, errCb); } catch (e2) { if (errCb) errCb(e); } } }
+    catch (e) { est.ultimoError = 'escucha: ' + (e && e.message); if (huella === null) { /* primera lectura fallida: escucha de Firestore como antes */ vivo = false; clearInterval(iv); fsUso('respaldo:escuchar:' + (e && e.status || 'red'), q.col); try { unsubFs = FS.onSnapshot(aFsQuery(q), cb, errCb); } catch (e2) { if (errCb) errCb(e); } } }
     finally { enVuelo = false; }
   };
   iv = setInterval(tick, POLL_MS); tick();

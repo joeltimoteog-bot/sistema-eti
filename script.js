@@ -14,7 +14,7 @@ import { instalarCierreHorario } from './js/cierre-horario.js?v=2';
 import { instalarEstadisticas } from './js/estadisticas.js?v=3';
 /* _ETI_SUPABASE_V3 (15-nov-2026) — ETAPA 3: los datos de Capacitaciones ETI se leen y guardan en SUPABASE; Firestore queda como respaldo.
    Las mismas funciones de siempre, servidas por js/eti-fs-shim.js. Volver a Firestore sin publicar: localStorage.eti_motor = "firestore". */
-import { getFirestore, collection, addDoc as _fsAddDoc, getDocs, deleteDoc as _fsDeleteDoc, doc, updateDoc as _fsUpdateDoc, deleteField, query, orderBy, onSnapshot } from "./js/eti-fs-shim.js?v=1";
+import { getFirestore, collection, addDoc as _fsAddDoc, getDocs, deleteDoc as _fsDeleteDoc, doc, updateDoc as _fsUpdateDoc, deleteField, query, orderBy, onSnapshot } from "./js/eti-fs-shim.js?v=2";   /* _ETI_SIN_FIRESTORE_P1 */
 /* _PROGRESO_ETI_V1 (02-oct-2026): circulo "Guardando… / Actualizando… / Eliminando…" y ✓ (progreso.js del Sistema RR.LL.).
    Las escrituras de 2do plano (migrar contraseña al entrar, marcar programacion ejecutada) usan _fs* directo: sin circulo. */
 const _prog = (t, fn) => (window.RLProgreso && window.RLProgreso.accion) ? window.RLProgreso.accion(t, fn) : fn();
@@ -139,9 +139,22 @@ async function ssoDesdeRRLL() {
     let found = USUARIOS.find(x => x.usuario === u);
     if (!found) {
       // ¿Cuenta de supervisor registrada en la nube?
+      /* _ETI_SIN_FIRESTORE_P1 (06-dic-2026): la cuenta se busca en Supabase con la sesion que acaba de dar el servidor (solo la
+         propia, sin clave). Antes esta busqueda corria SIN sesion y por eso iba siempre a Firestore. Si Supabase no responde, se
+         busca como antes (y queda anotado). Volver a lo anterior: localStorage.eti_cuenta_fuente = 'firestore' */
+      let cuentas = null;
       try {
-        const snap = await getDocs(collection(db, COL_USERS));
-        const c = snap.docs.map(x => ({ id: x.id, ...x.data() }))
+        if (jv.token && localStorage.getItem('eti_cuenta_fuente') !== 'firestore') {
+          const ctlC = new AbortController(); const tC = setTimeout(() => ctlC.abort(), 8000);
+          const rC = await fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/eti/consultar?forceFunctionRegion=sa-east-1', { method: 'POST', signal: ctlC.signal,
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jv.token }, body: JSON.stringify({ col: COL_USERS, propio: true }) });
+          clearTimeout(tC); const jC = await rC.json().catch(() => ({}));
+          if (rC.ok && jC.success && Array.isArray(jC.docs)) cuentas = jC.docs.map(x => ({ id: x.id, ...(x.datos || {}) }));
+        }
+      } catch (eC) { console.warn('[SSO] cuenta en Supabase no respondio; se busca como antes', eC && eC.name); }
+      try {
+        if (!cuentas) { const snap = await getDocs(collection(db, COL_USERS)); cuentas = snap.docs.map(x => ({ id: x.id, ...x.data() })); }
+        const c = cuentas
           .find(x => String(x.usuario || '').toLowerCase() === u && x.estado !== 'inactivo');
         if (c) found = { usuario: c.usuario, nombre: c.supervisorNombre, rol: 'supervisor' };
       } catch (e) {}

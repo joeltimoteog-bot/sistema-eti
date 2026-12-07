@@ -29,9 +29,22 @@ async function ssoDesdeRRLL() {
     let found = USUARIOS.find(x => x.usuario === u);
     if (!found) {
       // ¿Cuenta de supervisor registrada en la nube?
+      /* _ETI_SIN_FIRESTORE_P1 (06-dic-2026): la cuenta se busca en Supabase con la sesion que acaba de dar el servidor (solo la
+         propia, sin clave). Antes esta busqueda corria SIN sesion y por eso iba siempre a Firestore. Si Supabase no responde, se
+         busca como antes (y queda anotado). Volver a lo anterior: localStorage.eti_cuenta_fuente = 'firestore' */
+      let cuentas = null;
       try {
-        const snap = await getDocs(collection(db, COL_USERS));
-        const c = snap.docs.map(x => ({ id: x.id, ...x.data() }))
+        if (jv.token && localStorage.getItem('eti_cuenta_fuente') !== 'firestore') {
+          const ctlC = new AbortController(); const tC = setTimeout(() => ctlC.abort(), 8000);
+          const rC = await fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/eti/consultar?forceFunctionRegion=sa-east-1', { method: 'POST', signal: ctlC.signal,
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jv.token }, body: JSON.stringify({ col: COL_USERS, propio: true }) });
+          clearTimeout(tC); const jC = await rC.json().catch(() => ({}));
+          if (rC.ok && jC.success && Array.isArray(jC.docs)) cuentas = jC.docs.map(x => ({ id: x.id, ...(x.datos || {}) }));
+        }
+      } catch (eC) { console.warn('[SSO] cuenta en Supabase no respondio; se busca como antes', eC && eC.name); }
+      try {
+        if (!cuentas) { const snap = await getDocs(collection(db, COL_USERS)); cuentas = snap.docs.map(x => ({ id: x.id, ...x.data() })); }
+        const c = cuentas
           .find(x => String(x.usuario || '').toLowerCase() === u && x.estado !== 'inactivo');
         if (c) found = { usuario: c.usuario, nombre: c.supervisorNombre, rol: 'supervisor' };
       } catch (e) {}
