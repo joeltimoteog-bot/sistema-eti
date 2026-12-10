@@ -32,6 +32,20 @@ function rlPresPayload(online) {
            rol: C.usuarioActual.rol || '', empresa: '', modulo: RL_MODULO, pagina: 'sistema-eti',
            online: !!online, ultimo_ping: { '.sv': 'timestamp' } };
 }
+// _VIVO_SB_V2 (10-dic-2026): el mismo latido tambien a Supabase (en paralelo a Firebase). Solo si cambia o cada 2 min.
+// Apagar: localStorage.rl_vivo_sb='off'
+let rlSbLat = { firma: '', ult: 0 };
+function rlSbLatido(online) {
+  try {
+    if (!C.usuarioActual || localStorage.getItem('rl_vivo_sb') === 'off') return;
+    const tk = sessionStorage.getItem('eti_rl_token') || sessionStorage.getItem('rl_token'); if (!tk) return;
+    const on = online !== false, f = String(on), ahora = Date.now();
+    if (f === rlSbLat.firma && ahora - rlSbLat.ult < 120000) return;
+    rlSbLat.firma = f; rlSbLat.ult = ahora;
+    fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/actividad/latido?forceFunctionRegion=sa-east-1', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk },
+      body: JSON.stringify({ nombre: C.usuarioActual.nombre || C.usuarioActual.usuario, empresa: '', modulo: RL_MODULO, pagina: 'sistema-eti', online: on, sistema: 'Capacitaciones ETI' }) }).catch(() => {});
+  } catch (e) {}
+}
 function rlMarcarPresencia(online) {
   if (!C.usuarioActual) return;
   try {
@@ -39,9 +53,11 @@ function rlMarcarPresencia(online) {
       method: 'PUT', body: JSON.stringify(rlPresPayload(online))
     }).catch(() => {});
   } catch (e) {}
+  rlSbLatido(online);   // _VIVO_SB_V2
 }
 window.addEventListener('beforeunload', () => {
   if (!C.usuarioActual) return;
+  rlSbLat.firma = ''; rlSbLatido(false);   // _VIVO_SB_V2
   try {
     fetch(RL_DB_URL + '/presencia/' + rlUkey(C.usuarioActual.usuario) + '.json', {
       method: 'PATCH', body: JSON.stringify({ online: false }), keepalive: true
@@ -91,6 +107,7 @@ function rlPresenciaIniciar() {
 function rlPresenciaDetener() {
   rlTimers.forEach(t => clearInterval(t)); rlTimers = [];
   if (C.usuarioActual) {
+    rlSbLat.firma = ''; rlSbLatido(false);   // _VIVO_SB_V2
     try {
       fetch(RL_DB_URL + '/presencia/' + rlUkey(C.usuarioActual.usuario) + '.json', {
         method: 'PATCH', body: JSON.stringify({ online: false }), keepalive: true

@@ -6,7 +6,7 @@
 //      módulo de supervisores y sincronización Sheets
 // ════════════════════════════════════════════════
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { instalarPresenciaChat } from './js/presencia-chat.js?v=1';
+import { instalarPresenciaChat } from './js/presencia-chat.js?v=2';
 import { instalarAlertasPendientes } from './js/alertas-pendientes.js?v=2';
 import { instalarCierreHorario } from './js/cierre-horario.js?v=2';
 import { instalarEstadisticas } from './js/estadisticas.js?v=3';
