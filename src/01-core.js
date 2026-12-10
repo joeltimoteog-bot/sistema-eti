@@ -75,7 +75,9 @@ const USUARIOS = [
   { usuario:'tmendoza',  nombre:'T. Mendoza', rol:'usuario' }
 ];
 
-const FESTIVOS_PERU = ['01-01','04-17','04-18','05-01','06-29','07-28','07-29','08-30','10-08','11-01','12-08','12-09','12-25'];
+/* _FERIADOS_NAC_V2 (09-dic-2026): feriados nacionales vigentes del Peru (se agregan 07-jun, 23-jul y 06-ago).
+   Jueves y Viernes Santo ya no van fijos (17 y 18 de abril solo eran correctos en 2025): se calculan cada año en esFestivo(). */
+const FESTIVOS_PERU = ['01-01','05-01','06-07','06-29','07-23','07-28','07-29','08-06','08-30','10-08','11-01','12-08','12-09','12-25'];
 
 let registros = [];
 let supervisores = [];

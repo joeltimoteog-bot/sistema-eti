@@ -30,10 +30,18 @@ function detectarTemporada(fecha) {
   const val = (d.getMonth()+1)*100 + d.getDate();
   return (val>=105 && val<=626) ? 'baja' : 'alta';
 }
+/* _FERIADOS_NAC_V2: Jueves y Viernes Santo de cada año (Pascua, metodo de Meeus/Butcher) */
+function _semanaSanta(y) {
+  const a=y%19, b=Math.floor(y/100), c=y%100, d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3),
+        h=(19*a+b-d-g+15)%30, i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451),
+        mes=Math.floor((h+l-7*m+114)/31), dia=((h+l-7*m+114)%31)+1;
+  const p=new Date(y, mes-1, dia), md=x=>String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+  return [md(new Date(y, mes-1, dia-3)), md(new Date(y, mes-1, dia-2))];
+}
 function esFestivo(fecha) {
   const mm=String(fecha.getMonth()+1).padStart(2,'0');
   const dd=String(fecha.getDate()).padStart(2,'0');
-  return FESTIVOS_PERU.includes(mm+'-'+dd);
+  return FESTIVOS_PERU.includes(mm+'-'+dd) || _semanaSanta(fecha.getFullYear()).includes(mm+'-'+dd);
 }
 function esDiaHabil(fecha, temporada) {
   const dow=fecha.getDay();
