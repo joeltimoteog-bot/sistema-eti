@@ -118,7 +118,7 @@ function renderCalendario() {
     progs.slice(0,3).forEach(p => {
       const cls = p._est.key==='ejecutada'?'c-ejecutada':p._est.key==='vencida'?'c-vencida':p._est.key==='hoy'?'c-hoy':'c-proxima';
     const nombreCorto = p.supervisor.split(' ')[0]+' '+(p.supervisor.split(' ')[1]||'');
-      const temaCorto = p.tema==='CAPACITACIONES ETI'?'ETI':p.tema==='EVALUACIONES DE CHECKLIST'?'CHECKLIST':p.tema==='INGRESOS MASIVOS'?'INGRESOS':'REFORZ.';   /* _KPI_RRLL_V1 */
+      const temaCorto = p.tema==='CAPACITACIONES ETI'?'ETI':p.tema==='EVALUACIONES DE CHECKLIST'?'CHECKLIST':p.tema==='INGRESOS MASIVOS'?'INGRESOS':p.tema==='COMUNICADOS'?'📢 COMUNIC.':'REFORZ.';   /* _ETI_COMUNICADOS_V1 */   /* _KPI_RRLL_V1 */
       const diaTag = p._diasTot>1 ? ` (${p._nDia}/${p._diasTot})` : '';
       chips += `<span class="cal-chip ${cls}" title="${esc(p.supervisor)} · ${esc(p.tema)} · ${esc(p.sector||'')}${p._diasTot>1?` · Día ${p._nDia} de ${p._diasTot}`:''}" onclick="verProgDia('${fStr}')">${temaCorto}: ${esc(nombreCorto)}${diaTag}</span>`;
     });

@@ -58,11 +58,11 @@ function renderPanelSupervisor() {
       return `<div class="prog-card ${cls}">
         <div class="prog-card-fecha"><div class="pcf-dia">${d.getDate()}</div><div class="pcf-mes">${MESES[d.getMonth()]}</div></div>
         <div class="prog-card-info">
-          <div class="prog-card-tema">${esc(p.tema)}</div>
-          <div class="prog-card-meta">${esc(p.sector||'')} · Fechas: ${fechasTxt}${p.observaciones?`<br>Nota: ${esc(p.observaciones)}`:''}</div>
+          <div class="prog-card-tema">${esc(temaProgTxt(p))}</div>
+          <div class="prog-card-meta">${esc(p.sector||'')} · Fechas: ${fechasTxt}${p.observaciones?`<br>Nota: ${esc(p.observaciones)}`:''}${esComunicadoProg(p)&&p._est.key!=='ejecutada'?`<br>📢 ${esc(COMUNICADO_COMO)}`:''}</div>
         </div>
         <span class="badge ${p._est.badge}">${p._est.label}${p._est.key==='vencida'?` · ${p._est.dias} día(s) de atraso`:p._est.key==='proxima'?` · en ${p._est.dias} día(s)`:''}</span>
-        ${p._est.key!=='ejecutada' && esChecklistProg(p) ? `<span class="badge badge-azul" title="Se registra solo al evaluar en el sistema Evaluación ETI">📋 Se registra en Evaluación ETI</span>` : ''}${p._est.key!=='ejecutada' && !esChecklistProg(p) ? `<button class="btn btn-primary btn-sm" onclick="abrirRegistroSup('${p.id}')"><svg class="ico sm"><use href="#i-plus"/></svg> Registrar</button>` : ''}
+        ${p._est.key!=='ejecutada' && esChecklistProg(p) ? `<span class="badge badge-azul" title="Se registra solo al evaluar en el sistema Evaluación ETI">📋 Se registra en Evaluación ETI</span>` : ''}${p._est.key!=='ejecutada' && !esChecklistProg(p) && !esComunicadoProg(p) ? `<button class="btn btn-primary btn-sm" onclick="abrirRegistroSup('${p.id}')"><svg class="ico sm"><use href="#i-plus"/></svg> Registrar</button>` : ''}
         ${p._est.key==='vencida' ? ((window.etiSolicitudPendiente && window.etiSolicitudPendiente(p)) ? `<span class="badge badge-naranja" title="${esc(window.etiSolicitudPendiente(p).motivo||'')}">⏳ Reprogramación solicitada</span>` : `<button class="btn btn-secondary btn-sm" onclick="etiSolicitarReprog('${p.id}')" title="No se realizó: informar el motivo y pedir reprogramación">📝 No se realizó</button>`) : ''}
       </div>`;
     }).join('');

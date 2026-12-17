@@ -166,6 +166,11 @@ window.addEventListener('eti-coberturas', () => { try { renderProgramaciones(); 
      "Ejecutada" cuando todas sus fechas designadas tienen registro; mientras tanto se ve "2/3 días".
      Registro en una fecha que no estaba programada (a destiempo) → cuenta para la primera pendiente. */
 function esChecklistProg(p) { return /CHECKLIST/i.test(String((p && p.tema) || '')); }
+/* _ETI_COMUNICADOS_V1 (16-dic-2026): comunicados programados en Programacion ETI (cambio de horario, calculo remunerativo...).
+   No son capacitacion ETI: se registran ESCANEANDO en Capacitaciones del Sistema RR.LL. con el tipo COMUNICADO (se marcan solos). */
+function esComunicadoProg(p) { return String((p && p.tema) || '').toUpperCase().trim() === 'COMUNICADOS'; }
+function temaProgTxt(p) { return esComunicadoProg(p) ? '📢 COMUNICADO' + (p.asunto ? ': ' + p.asunto : '') : String((p && p.tema) || ''); }
+const COMUNICADO_COMO = 'Realízalo y escanea la lista en Capacitaciones del Sistema RR.LL. con el tipo COMUNICADO (se marca solo).';
 function cambiosEjecucion(p, fechaEjec, regId) {
   const fechas = p ? fechasDeProg(p) : [];
   const ejec = new Set(((p && p.fechasEjecutadas) || []).filter(f => fechas.includes(f)));
@@ -349,7 +354,7 @@ function renderProgramaciones() {
       <td>${i+1}</td>
       <td><strong>${esc(p.supervisor)}</strong>${cobDeProg(p)?`<br><span style="font-size:10px;font-weight:700;color:#4338CA">🔄 La cubre ${esc(ETICob.titulo(cobDeProg(p).reemplazo_nombre||cobDeProg(p).reemplazo))} · ${esc(ETICob.tipoTxt(cobDeProg(p).tipo))}</span>`:''}</td>
       <td style="font-size:10.5px;">${esc(p.sector||'')}</td>
-      <td style="font-size:10.5px;">${esc(p.tema)}</td>
+      <td style="font-size:10.5px;">${esc(temaProgTxt(p))}</td>
       <td style="font-weight:700;">${(() => {
         const rg = rangoProg(p);
         const reprogBadge = (p.vecesReprogramada>0) ? `<br><span class="badge badge-naranja" style="font-size:8.5px;" title="${esc((p.reprogramaciones||[]).map(x=>x.motivo).join(', '))}">🔄 Reprogramada x${p.vecesReprogramada}</span>` : '';
@@ -367,7 +372,7 @@ function renderProgramaciones() {
       <td>${diasTxt}</td>
       <td style="max-width:140px;font-size:10px;">${esc((p.observaciones||'').substring(0,40))}${(p.observaciones||'').length>40?'…':''}</td>
       <td style="white-space:nowrap;">
-        ${p.estado!=='ejecutada' && esChecklistProg(p) ? `<span class="badge badge-azul" title="El Check List se registra al evaluar en Evaluación ETI (marca cada fecha)">📋 Eval. ETI</span>` : ''}${p.estado!=='ejecutada' && !esChecklistProg(p) ? `<button class="btn btn-success btn-sm" onclick="ejecutarProg('${p.id}')" title="Registrar ejecución"><svg class="ico sm"><use href="#i-play"/></svg></button>` : ''}
+        ${p.estado!=='ejecutada' && esComunicadoProg(p) ? `<span class="badge badge-azul" title="${esc(COMUNICADO_COMO)}">📢 Escaneo RR.LL.</span>` : ''}${p.estado!=='ejecutada' && esChecklistProg(p) ? `<span class="badge badge-azul" title="El Check List se registra al evaluar en Evaluación ETI (marca cada fecha)">📋 Eval. ETI</span>` : ''}${p.estado!=='ejecutada' && !esChecklistProg(p) && !esComunicadoProg(p) ? `<button class="btn btn-success btn-sm" onclick="ejecutarProg('${p.id}')" title="Registrar ejecución"><svg class="ico sm"><use href="#i-play"/></svg></button>` : ''}
         ${p.estado!=='ejecutada' ? `<button class="btn btn-secondary btn-sm" onclick="abrirReprog('${p.id}')" title="Editar / Reprogramar fechas"><svg class="ico sm"><use href="#i-edit"/></svg></button>` : ''}
         ${esAdmin || p.estado!=='ejecutada' ? `<button class="btn btn-danger btn-sm" onclick="eliminarProg('${p.id}')" title="Eliminar"><svg class="ico sm"><use href="#i-trash"/></svg></button>` : ''}
       </td>
@@ -551,17 +556,17 @@ function renderAlertasProg() {
   vencidas.slice(0,5).forEach(p => {
     const rg = rangoProg(p);
     const fechasTxt = rg.ini===rg.fin ? `el <strong>${formatDateDisplay(rg.ini)}</strong>` : `del <strong>${formatDateDisplay(rg.ini)} al ${formatDateDisplay(rg.fin)}</strong> (${rg.dias} días designados)`;
-    html += `<div class="alert-card alert-rojo"><span class="alert-icon"><svg class="ico"><use href="#i-alert"/></svg></span><div><strong>INCUMPLIMIENTO — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(p.tema)} programada ${fechasTxt} — <strong>${p._est.dias} día(s) hábil(es) de atraso</strong></div></div>`;
+    html += `<div class="alert-card alert-rojo"><span class="alert-icon"><svg class="ico"><use href="#i-alert"/></svg></span><div><strong>INCUMPLIMIENTO — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(temaProgTxt(p))} programada ${fechasTxt} — <strong>${p._est.dias} día(s) hábil(es) de atraso</strong></div></div>`;
   });
   enCurso.forEach(p => {
     const rg = rangoProg(p);
-    html += `<div class="alert-card alert-amarillo"><span class="alert-icon"><svg class="ico"><use href="#i-activity"/></svg></span><div><strong>EN CURSO — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(p.tema)} — <strong>día ${p._est.diaActual} de ${p._est.diasTot} designados</strong> (${formatDateDisplay(rg.ini)} al ${formatDateDisplay(rg.fin)}). Al terminar el último día, registra la ejecución.</div></div>`;
+    html += `<div class="alert-card alert-amarillo"><span class="alert-icon"><svg class="ico"><use href="#i-activity"/></svg></span><div><strong>EN CURSO — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(temaProgTxt(p))} — <strong>día ${p._est.diaActual} de ${p._est.diasTot} designados</strong> (${formatDateDisplay(rg.ini)} al ${formatDateDisplay(rg.fin)}). Al terminar el último día, registra la ejecución.</div></div>`;
   });
   paraHoy.forEach(p => {
-    html += `<div class="alert-card alert-amarillo"><span class="alert-icon"><svg class="ico"><use href="#i-clock"/></svg></span><div><strong>HOY — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(p.tema)} programada para <strong>hoy</strong>. No olvides ejecutarla y registrarla.</div></div>`;
+    html += `<div class="alert-card alert-amarillo"><span class="alert-icon"><svg class="ico"><use href="#i-clock"/></svg></span><div><strong>HOY — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(temaProgTxt(p))} programada para <strong>hoy</strong>. ${esComunicadoProg(p) ? esc(COMUNICADO_COMO) : 'No olvides ejecutarla y registrarla.'}</div></div>`;
   });
   proximas.slice(0,4).forEach(p => {
-    html += `<div class="alert-card alert-azul"><span class="alert-icon"><svg class="ico"><use href="#i-calendar"/></svg></span><div><strong>Próxima — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(p.tema)} el <strong>${formatDateDisplay(p.fechaProgramada)}</strong> (en ${p._est.dias} día(s))</div></div>`;
+    html += `<div class="alert-card alert-azul"><span class="alert-icon"><svg class="ico"><use href="#i-calendar"/></svg></span><div><strong>Próxima — ${esc(supLbl(p))}</strong> · ${esc(p.sector||'')}<br>${esc(temaProgTxt(p))} el <strong>${formatDateDisplay(p.fechaProgramada)}</strong> (en ${p._est.dias} día(s))</div></div>`;
   });
   if(vencidas.length) {
     html += `<div style="margin-top:8px;"><button class="btn btn-pdf btn-sm" onclick="document.getElementById('btnIncumplPdf').click()"><svg class="ico sm"><use href="#i-file"/></svg> Generar Informe de Incumplimientos</button></div>`;
