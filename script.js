@@ -1350,6 +1350,12 @@ function esChecklistProg(p) { return /CHECKLIST/i.test(String((p && p.tema) || '
    No son capacitacion ETI: se registran ESCANEANDO en Capacitaciones del Sistema RR.LL. con el tipo COMUNICADO (se marcan solos). */
 function esComunicadoProg(p) { return String((p && p.tema) || '').toUpperCase().trim() === 'COMUNICADOS'; }
 function temaProgTxt(p) { return esComunicadoProg(p) ? '📢 COMUNICADO' + (p.asunto ? ': ' + p.asunto : '') : String((p && p.tema) || ''); }
+/* _ETI_CHK_OBS_V1 (16-dic-2026): resultado del Check List ejecutado (cierreRango.obs, calculado en la base cada 10 min) */
+function chkObsHtml(p) {
+  const c = p && p.cierreRango; if (!c || !c.checklist || p.estado !== 'ejecutada' || !Array.isArray(c.obs)) return '';
+  if (!c.obs.length) return '<br><span style="color:#15803D;font-weight:700">✅ Finalizado sin observación</span> (' + (c.rutasEvaluadas || 0) + ' ruta(s) con 70 % o más)';
+  return '<br><span style="color:#B45309;font-weight:700">⚠️ Debido a la evaluación ETI se activa el reforzamiento:</span>' + c.obs.map(o => '<br>• Ruta ' + esc(o.ruta || '') + (o.cod ? ' (' + esc(o.cod) + ')' : '') + ' · ' + esc(o.tema) + ' ' + Math.round((+o.pct || 0) * 100) + '% → <b>coordinar con ' + esc(o.area || 'Gestión Humana') + '</b>').join('');
+}
 const COMUNICADO_COMO = 'Realízalo y escanea la lista en Capacitaciones del Sistema RR.LL. con el tipo COMUNICADO (se marca solo).';
 function cambiosEjecucion(p, fechaEjec, regId) {
   const fechas = p ? fechasDeProg(p) : [];
@@ -2298,7 +2304,7 @@ function renderPanelSupervisor() {
         <div class="prog-card-fecha"><div class="pcf-dia">${d.getDate()}</div><div class="pcf-mes">${MESES[d.getMonth()]}</div></div>
         <div class="prog-card-info">
           <div class="prog-card-tema">${esc(temaProgTxt(p))}</div>
-          <div class="prog-card-meta">${esc(p.sector||'')} · Fechas: ${fechasTxt}${p.observaciones?`<br>Nota: ${esc(p.observaciones)}`:''}${esComunicadoProg(p)&&p._est.key!=='ejecutada'?`<br>📢 ${esc(COMUNICADO_COMO)}`:''}</div>
+          <div class="prog-card-meta">${esc(p.sector||'')} · Fechas: ${fechasTxt}${p.observaciones?`<br>Nota: ${esc(p.observaciones)}`:''}${esComunicadoProg(p)&&p._est.key!=='ejecutada'?`<br>📢 ${esc(COMUNICADO_COMO)}`:''}${chkObsHtml(p)}</div>
         </div>
         <span class="badge ${p._est.badge}">${p._est.label}${p._est.key==='vencida'?` · ${p._est.dias} día(s) de atraso`:p._est.key==='proxima'?` · en ${p._est.dias} día(s)`:''}</span>
         ${p._est.key!=='ejecutada' && esChecklistProg(p) ? `<span class="badge badge-azul" title="Se registra solo al evaluar en el sistema Evaluación ETI">📋 Se registra en Evaluación ETI</span>` : ''}${p._est.key!=='ejecutada' && !esChecklistProg(p) && !esComunicadoProg(p) ? `<button class="btn btn-primary btn-sm" onclick="abrirRegistroSup('${p.id}')"><svg class="ico sm"><use href="#i-plus"/></svg> Registrar</button>` : ''}
